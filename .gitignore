@@ -1,0 +1,36 @@
+# ==== 依赖 ====
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# ==== 构建产物 ====
+dist/
+build/
+*.egg-info/
+
+# ==== 环境变量与密钥（绝不能提交） ====
+.env
+.env.*
+*.local
+
+# ==== 模型权重（体积大，不要提交到 GitHub） ====
+*.pth
+*.pt
+*.onnx
+*.safetensors
+*.ckpt
+*.bin
+*.h5
+
+# ==== 大型训练数据 ====
+data/raw/
+*.zip
+*.tar
+*.tar.gz
+*.7z
+
+# ==== 系统文件 ====
+.DS_Store
+Thumbs.db
