@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>手写模拟器 · Demo v0</title>
+<style>
+  @font-face { font-family: 'WenKai'; src: url('fonts/LXGWWenKai-Regular.ttf') format('truetype'); font-display: swap; }
+  @font-face { font-family: 'WenKaiLight'; src: url('fonts/LXGWWenKai-Light.ttf') format('truetype'); font-display: swap; }
+  @font-face { font-family: 'WenKaiMedium'; src: url('fonts/LXGWWenKai-Medium.ttf') format('truetype'); font-display: swap; }
+  @font-face { font-family: 'Xiaolai'; src: url('fonts/Xiaolai-Regular.ttf') format('truetype'); font-display: swap; }
+  @font-face { font-family: 'Yozai'; src: url('fonts/Yozai-Regular.ttf') format('truetype'); font-display: swap; }
+  :root { --bg:#f2f0ea; --panel:#fff; --line:#ddd; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Microsoft YaHei", sans-serif; background: var(--bg); color:#333; }
+  header { padding:16px 24px; background:#fff; border-bottom:1px solid var(--line); }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:4px 0 0; color:#888; font-size:13px; }
+  .wrap { display:flex; gap:20px; padding:20px 24px; align-items:flex-start; flex-wrap:wrap; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px; }
+  .ctrl { width:340px; }
+  .preview { flex:1; min-width:480px; }
+  .ctrl h2, .preview h2 { margin:0 0 12px; font-size:15px; }
+  textarea { width:100%; height:120px; resize:vertical; border:1px solid #ccc; border-radius:6px; padding:10px; font-size:14px; font-family:inherit; }
+  .field { margin:12px 0; }
+  .field label { display:flex; justify-content:space-between; font-size:13px; margin-bottom:4px; }
+  .field label span { color:#666; }
+  input[type=range] { width:100%; }
+  select { width:100%; padding:6px; border:1px solid #ccc; border-radius:6px; font-size:13px; }
+  .btns { margin-top:16px; display:flex; gap:10px; }
+  button { flex:1; padding:9px 0; border:none; border-radius:6px; font-size:14px; cursor:pointer; }
+  #btn-regen { background:#eee; color:#333; }
+  #btn-download { background:#2c6e49; color:#fff; }
+  #paper { display:block; margin:12px auto 0; border:1px solid #ccc; border-radius:6px; max-width:100%; background:#fff; }
+  .hint { margin-top:10px; color:#999; font-size:12px; text-align:center; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>✍️ 手写模拟器 · Demo v0</h1>
+    <p>第一步：验证「文本 → 手写图片」核心管线（当前用手写感字体 + 随机扰动模拟笔迹）</p>
+  </header>
+
+  <div class="wrap">
+    <div class="panel ctrl">
+      <h2>内容</h2>
+      <textarea id="text">你好，世界。
+这是一段手写模拟的示例文字。
+每个字都会有一点点不一样，看起来更像真人写的。</textarea>
+
+      <div class="field">
+        <label>字体 <span>先用系统楷体，后续换真正的手写字体</span></label>
+        <select id="font">
+          <option value="'Xiaolai','WenKai',serif" selected>小赖字体（手写）</option>
+          <option value="'Yozai','Xiaolai',serif">悠哉字体（手写）</option>
+          <option value="'WenKai','KaiTi',serif">霞鹜文楷</option>
+          <option value="'WenKaiLight','WenKai',serif">霞鹜文楷·细</option>
+          <option value="'WenKaiMedium','WenKai',serif">霞鹜文楷·粗</option>
+          <option value="'KaiTi','STKaiti','楷体',serif">楷体（对照）</option>
+          <option value="'Microsoft YaHei',sans-serif">微软雅黑（对照）</option>
+        </select>
+      </div>
+
+      <h2>手写感参数</h2>
+      <div class="field"><label>字距 <span id="v-spacing"></span></label><input type="range" id="spacing" min="0.9" max="1.3" step="0.01" value="1.05"></div>
+      <div class="field"><label>行距 <span id="v-lineheight"></span></label><input type="range" id="lineheight" min="1.4" max="2.4" step="0.05" value="1.8"></div>
+      <div class="field"><label>位置错落 <span id="v-jitter"></span></label><input type="range" id="jitter" min="0" max="0.12" step="0.005" value="0.04"></div>
+      <div class="field"><label>倾斜幅度 <span id="v-tilt"></span></label><input type="range" id="tilt" min="0" max="8" step="0.5" value="3"></div>
+      <div class="field"><label>大小变化 <span id="v-sizejitter"></span></label><input type="range" id="sizejitter" min="0" max="0.15" step="0.005" value="0.06"></div>
+      <div class="field"><label>墨色深浅 <span id="v-ink"></span></label><input type="range" id="ink" min="0" max="0.5" step="0.01" value="0.25"></div>
+
+      <div class="field">
+        <label>纸张</label>
+        <select id="paper-type">
+          <option value="blank">空白纸</option>
+          <option value="lined">横线本</option>
+          <option value="grid">方格本</option>
+          <option value="tianzi">作文格（米字格）</option>
+        </select>
+      </div>
+
+      <div class="btns">
+        <button id="btn-regen">换一种写法</button>
+        <button id="btn-download">下载 PNG</button>
+        <button id="btn-pdf">导出 PDF</button>
+      </div>
+    </div>
+
+    <div class="panel preview">
+      <h2>预览</h2>
+      <canvas id="paper" width="800" height="600"></canvas>
+      <div class="hint">提示：每次点击「换一种写法」，每个字的错落、倾斜、墨色都会重新随机 → 更像真人手写</div>
+    </div>
+  </div>
+
+<script src="lib/jspdf.umd.min.js"></script>
+<script>
+(function(){
+  var canvas = document.getElementById('paper');
+  var ctx = canvas.getContext('2d');
+
+  var $ = function(id){ return document.getElementById(id); };
+  var text = $('text'), fontSel = $('font'), paperSel = $('paper-type');
+  var sliders = ['spacing','lineheight','jitter','tilt','sizejitter','ink'];
+  var vals = {};
+
+  function updateLabel(id){
+    var s = $(id);
+    var label = $('v-' + id);
+    label.textContent = s.value;
+    vals[id] = parseFloat(s.value);
+  }
+  sliders.forEach(function(id){ updateLabel(id); $(id).addEventListener('input', function(){ updateLabel(id); render(); }); });
+
+  function drawPaper(type, w, h, fontSize, lineHeight, margin){
+    if (type === 'blank') return;
+    ctx.save();
+    ctx.lineWidth = 1;
+    if (type === 'lined') {
+      // 横线本：浅蓝横线，与文字行基线对齐
+      ctx.strokeStyle = '#bcd4e6';
+      for (var yy = margin + fontSize; yy < h - margin; yy += lineHeight) {
+        ctx.beginPath(); ctx.moveTo(margin, yy); ctx.lineTo(w - margin, yy); ctx.stroke();
+      }
+    } else if (type === 'grid') {
+      // 方格本：浅灰方格
+      ctx.strokeStyle = '#d9d9d9';
+      var cell = Math.round(fontSize * 1.2);
+      for (var gx = margin; gx < w - margin; gx += cell) {
+        for (var gy = margin; gy < h - margin; gy += cell) {
+          ctx.strokeRect(gx, gy, cell, cell);
+        }
+      }
+    } else if (type === 'tianzi') {
+      // 作文格：浅红米字格
+      ctx.strokeStyle = '#e8b0b0';
+      var c = Math.round(fontSize * 1.25);
+      for (var tx = margin; tx < w - margin; tx += c) {
+        for (var ty = margin; ty < h - margin; ty += c) {
+          ctx.strokeRect(tx, ty, c, c);
+          ctx.beginPath();
+          ctx.moveTo(tx + c/2, ty); ctx.lineTo(tx + c/2, ty + c);
+          ctx.moveTo(tx, ty + c/2); ctx.lineTo(tx + c, ty + c/2);
+          ctx.moveTo(tx, ty); ctx.lineTo(tx + c, ty + c);
+          ctx.moveTo(tx + c, ty); ctx.lineTo(tx, ty + c);
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  function render(){
+    var w = 800;
+    var paperType = paperSel.value;
+    var bg = (paperType === 'blank') ? '#ffffff' : '#fcfaf5';
+    var fontSize = 44;
+    var spacing = vals.spacing;
+    var lineHeight = fontSize * vals.lineheight;
+    var margin = 60;
+    var lines = text.value.split('\n');
+    var fontFamily = fontSel.value;
+
+    canvas.width = w;
+    canvas.height = Math.round(margin * 2 + lines.length * lineHeight);
+
+    ctx.font = fontSize + 'px ' + fontFamily;
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, canvas.height);
+    drawPaper(paperType, w, canvas.height, fontSize, lineHeight, margin);
+
+    var y = margin + fontSize;
+    for (var i = 0; i < lines.length; i++){
+      var line = lines[i];
+      var lineTilt = (Math.random() - 0.5) * 2 * 1.5;   // 整行轻微倾斜 ±1.5°
+
+      ctx.save();
+      ctx.translate(margin, y);
+      ctx.rotate(lineTilt * Math.PI / 180);
+
+      var x = 0;
+      for (var j = 0; j < line.length; j++){
+        var ch = line[j];
+        var wChar = ctx.measureText(ch).width;
+
+        var dx = (Math.random() - 0.5) * 2 * vals.jitter * fontSize;
+        var dy = (Math.random() - 0.5) * 2 * vals.jitter * fontSize;
+        var rot = (Math.random() - 0.5) * 2 * vals.tilt;
+        var scale = 1 + (Math.random() - 0.5) * 2 * vals.sizejitter;
+        var gray = Math.round(50 + (Math.random() - 0.5) * 2 * vals.ink * 255);
+        gray = Math.max(25, Math.min(150, gray));
+
+        ctx.save();
+        ctx.translate(x + dx, dy);
+        ctx.rotate(rot * Math.PI / 180);
+        ctx.font = Math.round(fontSize * scale) + 'px ' + fontFamily;
+
+        // 墨色渐变：字顶部略深、底部略浅，模拟笔锋/墨量变化
+        var grad = ctx.createLinearGradient(0, -fontSize * 0.9, 0, fontSize * 0.2);
+        var dark = Math.max(15, gray - 45);
+        var light = Math.min(165, gray + 45);
+        grad.addColorStop(0, 'rgb(' + dark + ',' + dark + ',' + dark + ')');
+        grad.addColorStop(1, 'rgb(' + light + ',' + light + ',' + light + ')');
+        ctx.fillStyle = grad;
+
+        ctx.fillText(ch, 0, 0);
+        ctx.restore();
+
+        x += wChar * spacing;
+      }
+      ctx.restore();
+      y += lineHeight;
+    }
+  }
+
+    $('btn-regen').addEventListener('click', render);
+  $('btn-download').addEventListener('click', function(){
+    var a = document.createElement('a');
+    a.download = 'handwriting.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  });
+  $('btn-pdf').addEventListener('click', function(){
+    var imgData = canvas.toDataURL('image/jpeg', 0.95);
+    var pdf = new jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    var pageW = pdf.internal.pageSize.getWidth();
+    var pageH = pdf.internal.pageSize.getHeight();
+    var ratio = canvas.height / canvas.width;
+    var imgW = pageW;
+    var imgH = pageW * ratio;
+    if (imgH > pageH) { imgH = pageH; imgW = pageH / ratio; }
+    pdf.addImage(imgData, 'JPEG', 0, 0, imgW, imgH);
+    pdf.save('handwriting.pdf');
+  });
+  text.addEventListener('input', render);
+  fontSel.addEventListener('change', render);
+  paperSel.addEventListener('change', render);
+
+  render();
+})();
+</script>
+</body>
+</html>
